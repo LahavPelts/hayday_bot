@@ -1,19 +1,20 @@
 # How the bot recognises which screen is showing.
 #
-# Screens are checked from top to bottom; the first one that matches wins, so put
-# pop-ups and other interrupting screens first.
+# Screens are checked from top to bottom; the first one that matches wins, so
+# specific screens go before generic ones, and pop-ups before the farm.
 #
 # Each screen has:
 #   all:        every listed template must be found
 #   any:        at least one listed template must be found
-#   interrupt:  true if the recovery manager should deal with it before tasks run
+#   interrupt:  true if the recovery manager should close it before tasks run.
+#               Tasks that use a screen (the shop task uses the shop) open and
+#               close it themselves, so every screen except the farm is an interrupt.
 #
 # A template entry is either a name (a path under assets/templates without .png)
 # or a mapping with an optional search region [x, y, w, h] and threshold:
-#   - {template: hud/shop_button, region: [1150, 600, 130, 120], threshold: 0.9}
+#   - {template: hud/shop_button, region: [0, 500, 300, 220], threshold: 0.9}
 #
-# Templates you have not captured yet are skipped with a warning, so you can fill
-# this in as you go. Capture them with tools/crop_template.py.
+# Templates you have not captured yet are skipped with a warning.
 
 screens:
   - name: loading
@@ -24,18 +25,27 @@ screens:
     any: [popups/connection_lost]
     interrupt: true
 
+  - name: silo_full
+    any: [popups/silo_full]
+    interrupt: true
+
+  - name: barn_full
+    any: [popups/barn_full]
+    interrupt: true
+
+  - name: sale_dialog
+    any: [shop/put_on_sale, shop/newspaper, shop/plus]
+    interrupt: true
+
+  - name: roadside_shop
+    any: [buttons/close_red_2, shop/new_sale, shop/sold]
+    interrupt: true
+
   - name: popup
     any: [buttons/close_red, buttons/close_x]
     interrupt: true
 
   - name: farm
-    all: [hud/shop_button]
-    interrupt: false
-
-  - name: order_board
-    all: [screens/order_board_title]
-    interrupt: false
-
-  - name: roadside_shop
-    all: [screens/roadside_shop_title]
+    all:
+      - {template: hud/shop_button, region: [0, 480, 320, 240]}
     interrupt: false

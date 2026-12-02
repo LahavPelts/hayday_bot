@@ -3,13 +3,15 @@
 # found is used.
 #
 # Actions:
-#   tap: <template>     tap the centre of that template if it is on screen
-#   tap_detected: true  tap the centre of the detected template itself
+#   tap: <template>     tap that template if it is on screen (else press back)
+#   tap_any: [a, b]     tap the first of these that is on screen
+#   tap_detected: true  tap the detected template itself
 #   back: true          press the Android back key
 #   wait: <seconds>     wait after acting
 #   backoff: true       wait with growing delays (for network errors)
 #   restart: true       restart the game
 #   stop: true          stop the bot and alert (for example a forced update)
+#   flag: <name>        remember that this happened (silo_full wakes the shop task)
 #
 # `forbidden` rules run before everything else. Use them for any dialog that would
 # spend diamonds or real money. The bot dismisses them and never confirms.
@@ -17,7 +19,7 @@
 forbidden:
   - name: spend_diamonds
     detect: popups/diamond_confirm
-    action: {tap: buttons/close_red}
+    action: {tap_any: [buttons/close_red, buttons/close_x]}
 
 popups:
   - name: update_required
@@ -34,11 +36,11 @@ popups:
 
   - name: silo_full
     detect: popups/silo_full
-    action: {tap: buttons/close_red}
+    action: {tap_any: [buttons/close_red, buttons/close_x], flag: silo_full}
 
   - name: barn_full
     detect: popups/barn_full
-    action: {tap: buttons/close_red}
+    action: {tap_any: [buttons/close_red, buttons/close_x], flag: barn_full}
 
   - name: loading
     detect: screens/loading_logo
@@ -46,6 +48,10 @@ popups:
 
   - name: generic_close_red
     detect: buttons/close_red
+    action: {tap_detected: true}
+
+  - name: shop_close
+    detect: buttons/close_red_2
     action: {tap_detected: true}
 
   - name: generic_close_x

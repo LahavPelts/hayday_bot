@@ -13,6 +13,7 @@ import numpy as np
 from .actions import Actor
 from .config import RecoverySettings
 from .device import Device
+from .state import GameState
 from .util import load_yaml
 from .vision.classifier import Screen
 from .vision.templates import Vision
@@ -44,7 +45,8 @@ class RecoveryManager:
     def __init__(self, device: Device, actor: Actor, vision: Vision,
                  rules: list[PopupRule], forbidden: list[PopupRule] | None = None,
                  settings: RecoverySettings | None = None,
-                 sleeper: Callable[[float], None] | None = None):
+                 sleeper: Callable[[float], None] | None = None,
+                 state: GameState | None = None):
         self.device = device
         self.actor = actor
         self.vision = vision
@@ -52,8 +54,10 @@ class RecoveryManager:
         self.forbidden = forbidden or []
         self.settings = settings or RecoverySettings()
         self.sleep = sleeper or actor.sleep
+        self.state = state
         self.unknown_streak = 0
         self.network_failures = 0
+        self.last_rule: str | None = None
 
     @classmethod
     def from_yaml(cls, path: str | Path, **kwargs) -> "RecoveryManager":
@@ -73,7 +77,9 @@ class RecoveryManager:
             if match is not None:
                 log.info("pop-up: %s", rule.name)
                 self.unknown_streak = 0
+                self.last_rule = rule.name
                 return self._apply(rule, frame, match)
+        self.last_rule = None
         return self._handle_unknown(frame, screen)
 
     def note_normal_screen(self) -> None:
@@ -94,18 +100,21 @@ class RecoveryManager:
 
     def _apply(self, rule: PopupRule, frame: np.ndarray, match) -> Outcome:
         action = rule.action
+        if action.get("flag") and self.state is not None:
+            self.state.set_flag(str(action["flag"]))
         if action.get("stop"):
             raise StopBot(f"{rule.name}: needs a person (see the screenshot in the failures folder)")
         if action.get("restart"):
             return self.restart_game()
         if action.get("tap_detected"):
             self.actor.tap(match)
-        if action.get("tap"):
-            target = self.vision.find(frame, action["tap"])
+        taps = [action["tap"]] if action.get("tap") else list(action.get("tap_any") or [])
+        if taps:
+            target = self.vision.find_any(frame, taps)
             if target is not None:
                 self.actor.tap(target)
             else:
-                log.info("%s: %s not visible, pressing back", rule.name, action["tap"])
+                log.info("%s: none of %s visible, pressing back", rule.name, taps)
                 self.actor.back()
         if action.get("back"):
             self.actor.back()

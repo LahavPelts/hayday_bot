@@ -1,0 +1,17 @@
+# Match thresholds for templates that need something other than the default
+# (vision.threshold in config/settings.yaml). 1.0 is a perfect match.
+#
+# Tune with:  python main.py find <template> <screenshot>
+# which prints the best score. Pick a value below the score where the template
+# is really on screen and above the score where it is not.
+
+# Cut from a dialog where the buttons were grey; active buttons score lower.
+shop/price_min: 0.65
+shop/price_max: 0.65
+shop/plus: 0.8
+
+# Text buttons: stricter, so other yellow buttons ("Upgrade now") don't match.
+shop/put_on_sale: 0.8
+
+# Field soil is a repeating texture; matches tile the whole field.
+farm/field_empty: 0.7

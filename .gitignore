@@ -6,7 +6,7 @@ venv/
 .idea/
 .vscode/
 
-# Runtime output
-logs/
-runtime/
-screenshots/
+# Runtime output (root folders only; tests/screenshots is test data)
+/logs/
+/runtime/
+/screenshots/

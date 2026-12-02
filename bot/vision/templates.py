@@ -10,8 +10,11 @@ import cv2
 import numpy as np
 
 from ..geometry import Point, Rect
+from ..util import load_yaml
 
 log = logging.getLogger(__name__)
+
+THRESHOLDS_FILE = "thresholds.yaml"
 
 
 @dataclass(frozen=True)
@@ -30,12 +33,20 @@ class TemplateNotFound(KeyError):
 
 
 class TemplateLibrary:
-    """Loads templates from a folder. `buttons/close_red` is buttons/close_red.png."""
+    """Loads templates from a folder. `buttons/close_red` is buttons/close_red.png.
+
+    An optional thresholds.yaml in the folder gives templates their own match
+    threshold, e.g. `shop/price_max: 0.65`.
+    """
 
     def __init__(self, root: str | Path | None = None):
         self.root = Path(root) if root else None
         self._cache: dict[str, np.ndarray] = {}
         self._warned: set[str] = set()
+        self.thresholds: dict[str, float] = {}
+        if self.root and (self.root / THRESHOLDS_FILE).exists():
+            raw = load_yaml(self.root / THRESHOLDS_FILE) or {}
+            self.thresholds = {str(k): float(v) for k, v in raw.items()}
 
     def add(self, name: str, image: np.ndarray) -> None:
         self._cache[name] = image
@@ -93,7 +104,10 @@ def _score_map(frame: np.ndarray, template: np.ndarray) -> np.ndarray:
     if mask is None:
         scores = cv2.matchTemplate(frame, tpl, cv2.TM_CCOEFF_NORMED)
     else:
-        scores = cv2.matchTemplate(frame, tpl, cv2.TM_CCORR_NORMED, mask=mask)
+        try:
+            scores = cv2.matchTemplate(frame, tpl, cv2.TM_CCOEFF_NORMED, mask=mask)
+        except cv2.error:  # older OpenCV: masks only work with CCORR
+            scores = cv2.matchTemplate(frame, tpl, cv2.TM_CCORR_NORMED, mask=mask)
     # Flat areas give NaN or inf; treat them as no match.
     return np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
 
@@ -140,8 +154,31 @@ def find_all(frame: np.ndarray, template: np.ndarray, threshold: float = 0.85,
     return matches
 
 
+def best_scale(frame: np.ndarray, template: np.ndarray, scales) -> tuple[float, float]:
+    """Try the template at several sizes; return (scale, score) of the best match.
+
+    Used to work out how much imported templates need resizing for a screen.
+    """
+    best = (1.0, 0.0)
+    for s in scales:
+        h, w = template.shape[:2]
+        size = (max(1, int(round(w * s))), max(1, int(round(h * s))))
+        if size[0] > frame.shape[1] or size[1] > frame.shape[0]:
+            continue
+        interp = cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC
+        tpl = cv2.resize(template, size, interpolation=interp)
+        score = float(_score_map(frame, tpl).max())
+        if score > best[1]:
+            best = (float(s), score)
+    return best
+
+
 class Vision:
-    """Template lookups by name with a default threshold."""
+    """Template lookups by name.
+
+    The threshold used is, in order: the one passed to the call, the template's
+    own entry in thresholds.yaml, then the default given here.
+    """
 
     def __init__(self, library: TemplateLibrary, threshold: float = 0.85):
         self.library = library
@@ -154,20 +191,36 @@ class Vision:
             self.library.warn_missing_once(name)
             return None
 
+    def threshold_for(self, name: str, threshold: float | None = None) -> float:
+        if threshold is not None:
+            return threshold
+        return self.library.thresholds.get(name, self.threshold)
+
+    def has(self, name: str) -> bool:
+        return self.library.has(name)
+
     def find(self, frame: np.ndarray, name: str, threshold: float | None = None,
              region: Rect | None = None) -> Match | None:
         tpl = self._template(name)
         if tpl is None:
             return None
-        return find(frame, tpl, self.threshold if threshold is None else threshold, region, name)
+        return find(frame, tpl, self.threshold_for(name, threshold), region, name)
 
     def find_all(self, frame: np.ndarray, name: str, threshold: float | None = None,
                  region: Rect | None = None, max_results: int = 50) -> list[Match]:
         tpl = self._template(name)
         if tpl is None:
             return []
-        return find_all(frame, tpl, self.threshold if threshold is None else threshold,
-                        region, name, max_results)
+        return find_all(frame, tpl, self.threshold_for(name, threshold), region, name, max_results)
+
+    def find_any(self, frame: np.ndarray, names, threshold: float | None = None,
+                 region: Rect | None = None) -> Match | None:
+        """First of several templates that is on screen, in the order given."""
+        for name in names:
+            m = self.find(frame, name, threshold, region)
+            if m is not None:
+                return m
+        return None
 
     def exists(self, frame: np.ndarray, name: str, threshold: float | None = None,
                region: Rect | None = None) -> bool:

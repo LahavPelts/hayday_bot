@@ -1,0 +1,65 @@
+# Templates and test screenshots imported from
+# https://github.com/LahavPelts/hayday-farm-bot
+#
+# Those images were captured from BlueStacks on a 1920x1080 desktop, where the
+# game picture is 1774x995 pixels (x 57-1830, y 33-1027 of the screen). Re-import
+# at another resolution with:
+#
+#   python tools/import_templates.py assets/templates/imports/hayday_farm_bot.yaml --from ../hayday-farm-bot
+#
+# Notes:
+# - shop/sold, shop/new_sale and shop/put_on_sale contain English text. If your
+#   game is in another language, capture them again from your own screenshots.
+# - shop/plus was cut from a dialog where no item was selected yet (grey button).
+#   If it is not found once an item is selected, capture it again.
+# - shop/price_max is shop/price_min mirrored.
+
+source_game_size: [1774, 995]
+
+templates:
+  # Farm view
+  hud/shop_button:        {from: test-environments/boat_pos.png, box: [100, 880, 90, 80]}
+  farm/field_empty:       templates/environment/field.png
+  farm/roadside_shop:     templates/environment/market.png
+  farm/landmark_boat_sign: templates/environment/boat.png
+  farm/landmark_rowboat:  templates/environment/boat_2.png
+  crops/ripe/wheat:       templates/plants/wheat.png
+  crops/ripe/corn:        templates/plants/corn.png
+  crops/ripe/carrot:      templates/plants/carrot.png
+  crops/growing/wheat:    templates/plants/wheat_growing.png
+
+  # Menus that appear after tapping a field. The sickle is cut whole (blade,
+  # handle and arrow) because the thin blade alone also matches other menus.
+  tools/sickle:           {from: test-environments/harvest_interface.png, box: [55, 300, 115, 150]}
+  seeds/wheat:            templates/interface/planting_wheat.png
+
+  # Buttons and pop-ups
+  buttons/close_red:      {from: templates/interface/close.png, center: 0.5}
+  buttons/close_red_2:    {from: test-environments/market_interface.png, box: [1414, 54, 56, 56]}
+  popups/silo_full:       templates/interface/silo.png
+
+  # Roadside shop
+  shop/sold:              templates/interface/sold.png
+  shop/new_sale:          templates/interface/new_offer.png
+  shop/put_on_sale:       templates/interface/insert_button.png
+  shop/newspaper:         templates/interface/newspaper.png
+  shop/price_min:         templates/interface/arrow_left.png
+  shop/price_max:         {from: templates/interface/arrow_left.png, flip: true}
+  # Only the middle of the button, so the + sign outweighs the round button
+  # that the - buttons share.
+  shop/plus:              {from: test-environments/selling_interface.png, box: [1435, 230, 50, 50]}
+  shop/items/wheat:       templates/interface/wheat_market.png
+  shop/items/carrot:      {from: test-environments/selling_interface.png, box: [400, 410, 110, 85]}
+  shop/items/corn:        {from: test-environments/selling_interface.png, box: [705, 560, 120, 115]}
+
+screenshots:
+  farm_full_1:            {from: test-environments/boat_pos.png, box: [57, 33, 1774, 995], full: true}
+  farm_full_2:            {from: test-environments/boat_pos_2.png, box: [57, 33, 1774, 995], full: true}
+  farm_ripe_wheat:        test-environments/farm.png
+  empty_fields:           test-environments/empty_fields.png
+  harvest_menu:           test-environments/harvest_interface.png
+  planting_menu:          test-environments/planting_interface.png
+  shop_stall:             test-environments/farm_market.png
+  shop_de:                test-environments/market_interface.png
+  sale_dialog_de:         test-environments/selling_interface.png
+  silo_full_de:           test-environments/silo_interface.png

@@ -17,6 +17,9 @@ class GameState:
     # key -> wall-clock time (time.time()) when it is ready
     ready_at: dict[str, float] = field(default_factory=dict)
     stats: dict[str, int] = field(default_factory=dict)
+    # Things that happened and other tasks should react to, e.g. "silo_full",
+    # with the wall-clock time they were set.
+    flags: dict[str, float] = field(default_factory=dict)
     last_screen: str | None = None
 
     def set_ready_in(self, key: str, seconds: float, now: float | None = None) -> None:
@@ -29,6 +32,20 @@ class GameState:
 
     def count(self, stat: str, n: int = 1) -> None:
         self.stats[stat] = self.stats.get(stat, 0) + n
+
+    def set_flag(self, name: str, now: float | None = None) -> None:
+        self.flags[name] = time.time() if now is None else now
+
+    def clear_flag(self, name: str) -> None:
+        self.flags.pop(name, None)
+
+    def has_flag(self, name: str, max_age: float | None = None, now: float | None = None) -> bool:
+        """True if the flag is set (and, with max_age, was set within that many seconds)."""
+        if name not in self.flags:
+            return False
+        if max_age is None:
+            return True
+        return (time.time() if now is None else now) - self.flags[name] <= max_age
 
     def save(self, path: str | Path) -> None:
         path = Path(path)
