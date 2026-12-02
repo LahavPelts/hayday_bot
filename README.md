@@ -1,9 +1,10 @@
 # Hay Day Bot
 
 A Python bot that plays Hay Day by looking at the screen of an Android emulator
-and tapping, the way a person would. It follows the project plan: device control
-through ADB, template matching with OpenCV, a planner that works out what to
-grow and make, and a recovery manager for pop-ups and errors.
+and tapping, the way a person would. It controls the emulator through ADB, finds
+things on screen with OpenCV, and runs a loop of tasks: harvest and replant
+crops, sell in the roadside shop, feed animals, run production buildings, and
+close pop-ups when they get in the way.
 
 > Automating Hay Day is against Supercell's Terms of Service and accounts that
 > use bots can be banned. Use a separate test account you are willing to lose.
@@ -12,12 +13,16 @@ grow and make, and a recovery manager for pop-ups and errors.
 
 | Phase | State |
 |---|---|
-| 1. Setup: emulator, ADB, screenshots, taps and swipes | Done |
-| 2. Auto-farmer: harvest and replant a block of fields, close pop-ups | Built and tested against a simulation; needs your templates and calibration |
-| 3. Animals and production buildings | Not started |
-| 4. Orders, roadside shop, boat | Not started |
-| 5. Full planner | Recipe planner done (`python main.py plan`); not yet wired to tasks |
-| 6. Extras and dashboard | Not started |
+| 1. Setup: emulator, ADB, screenshots, taps and drags | Done |
+| 2. Crops and pop-ups | Done. Auto mode finds fields by itself; calibrated mode uses saved positions |
+| 3. Animals and production buildings | Built. Needs templates of the menus from your game (see below) |
+| 4. Selling and orders | Roadside shop done. Truck orders and the boat not started |
+| 5. Planner | Recipe planner works (`python main.py plan`); not yet choosing what tasks make |
+| 6. Extras | Dashboard, pause/stop and phone alerts done. Fishing, mine, Town, Derby and events not started |
+
+Everything is tested against real Hay Day screenshots and against simulations
+of the game's menus (152 tests). It has not been run against a live game yet,
+so expect to tune a few thresholds on the first runs.
 
 ## Setup
 
@@ -27,80 +32,129 @@ grow and make, and a recovery manager for pop-ups and errors.
    ```
 2. Install [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)
    so the `adb` command works (or set `device.adb_path` in `config/settings.yaml`).
-3. Install an emulator, set its resolution to **1280 x 720** and turn on ADB in its
-   settings. Pick one with a recent Android version (11 or later) so multi-point
-   drags work. Install Hay Day and log in to your test account.
-4. Find your device and put it in `config/settings.yaml` under `device.serial`:
-   ```
-   python main.py devices
-   ```
-5. Check everything:
+3. Set up the emulator. With BlueStacks 5:
+   - Use an **Android 11** instance (Multi-instance Manager > New instance >
+     Android 11). Dragging the sickle and seeds along a path needs
+     `input motionevent`, which older Android versions don't have.
+   - Settings > Advanced > turn on **Android Debug Bridge**, and note the
+     address it shows (usually `127.0.0.1:5555`).
+   - Settings > Display: any 16:9 resolution works (1280x720, 1600x900,
+     1920x1080). The bot scales everything to 1280x720 internally.
+   - Install Hay Day and log in to your test account.
+4. Put the ADB address in `config/settings.yaml` under `device.serial`
+   (`python main.py devices` lists what's connected), then check everything:
    ```
    python main.py doctor
    ```
-
-## Phase 1 checks
-
-```
-python main.py start-game                    # opens Hay Day
-python main.py screenshot -o screenshots/farm.png
-python main.py tap 640 360                   # tap the barn (use its position from the screenshot)
-python main.py swipe 300 500 600 500         # pan the camera
-```
-
-## Teaching the bot your farm
-
-The bot only knows what things look like from small images you cut out of your
-own screenshots. See `assets/templates/README.md` for the full list.
-
-1. **Capture screenshots** while you play:
-   ```
-   python tools/capture.py
-   ```
-2. **Cut out templates**, starting with the two the bot needs to run:
-   ```
-   python tools/crop_template.py screenshots/raw/<file>.png hud/shop_button
-   python tools/crop_template.py screenshots/raw/<file>.png buttons/close_red
-   ```
-   Then the sickle (tap a ripe field first) and the seed icon (tap an empty field):
-   ```
-   python tools/crop_template.py <shot>.png tools/sickle
-   python tools/crop_template.py <shot>.png seeds/wheat
-   ```
-3. **Check a template** is found:
-   ```
-   python main.py find buttons/close_red screenshots/raw/<file>.png --show
-   python main.py classify screenshots/raw/<file>.png
-   ```
-4. **Calibrate a block of fields.** Put your fields in one tidy block, take a
-   screenshot, then:
-   ```
-   python tools/calibrate_fields.py screenshots/farm.png --block main --crop wheat
-   ```
-   This saves a landmark template and writes the field positions to
-   `config/farm_layout.yaml`.
+   Run it again with the farm on screen: it also checks the templates match.
 
 ## Running
 
+Park the camera so your fields and the roadside shop are both on screen, then:
+
 ```
-python main.py run --dry-run --max-steps 20   # sees and decides, but only logs taps
-python main.py run                            # plays
+python main.py run --dry-run --max-steps 20 --dashboard   # looks and decides, only logs taps
+python main.py run --dashboard                            # plays
 ```
 
-Logs go to `logs/bot.log`. Every failure saves a screenshot in `logs/failures/`;
-those images are the best source of new templates and test cases.
+Open http://127.0.0.1:8765 to watch: the latest screenshot, what it's doing,
+what's coming up, totals, and the log, with Pause, Resume and Stop buttons.
+`python main.py dashboard` serves the same page for a bot started without it.
 
-### How field farming works
+Logs go to `logs/bot.log`. Every failure saves a screenshot in
+`logs/failures/`; those are the best source of new templates.
 
-Tapping a field opens a menu that shows its state: a sickle when it is ripe,
-seeds when it is empty, a timer while it grows. The `TendFields` task taps a
-field, looks for the sickle or seed, and drags it across every field in the
-block, then schedules itself for when the crop will be ripe. Before that it finds
-the landmark and pans the camera back if it has drifted.
+## What it does
 
-Known limit: if the crop you want is not on the first page of the seed menu,
-the bot will harvest but not replant. Keep early crops (wheat, corn) on the
-first page or add paging to `bot/tasks/farming.py`.
+### Crops (`config/farming.yaml`)
+
+**Auto mode** (default) needs no setup. Each run it:
+
+1. Finds ripe wheat by its bright yellow colour (`ripe_hsv` in
+   `data/crops.yaml`), taps the middle of the biggest patch, and if the sickle
+   appears, drags it in a zig-zag over every ripe patch.
+2. Finds empty fields by their striped soil, taps one, and drags the seed over
+   all of them.
+3. Waits for the crop to grow, then repeats.
+
+If a tap doesn't bring up a menu (a yellow decoration that looked like wheat),
+that spot is skipped for 10 minutes. If the camera shifts when a menu opens, the
+path is shifted with it.
+
+**Calibrated mode** uses field positions saved with `tools/calibrate.py` and
+pans the camera back to them, so the fields don't have to stay on screen.
+
+### Roadside shop (`config/selling.yaml`)
+
+Every 10 minutes, and straight away when the "Silo full" pop-up appears, it
+opens the shop, collects coins from sold slots, and fills empty slots: picks the
+first item from your list that's in stock, sets the price to max (or min),
+optionally taps + for a bigger quantity, and puts it on sale. Harvesting pauses
+while the silo is full and resumes once something has sold.
+
+Item counts aren't read (OCR misreads the game's digits), so `max_sales` limits
+how many of each item it lists per visit. Replanting is safe either way: the
+crop task replants straight after each harvest.
+
+### Animals and production buildings (`config/farm_layout.yaml`)
+
+Calibrate a pen or building once:
+
+```
+python main.py screenshot -o screenshots/farm.png
+python tools/calibrate.py pen      screenshots/farm.png --name chickens --animal chicken
+python tools/calibrate.py building screenshots/farm.png --name feed_mill --make chicken_feed --queue 2
+```
+
+- **Pens**: taps an animal; if the collect tool shows, drags it over all the
+  animals, then does the same with the feed.
+- **Buildings**: taps the building until the production menu opens (collecting
+  finished goods on the way), then drags products onto it. If a pop-up appears
+  (not enough ingredients, queue full) it closes it and tries the next product.
+  It never buys anything.
+
+These need templates from your own game: `tools/basket` (the collect tool),
+`feed/<feed>` (e.g. `feed/chicken_feed`), and `products/<product>` for each
+product icon in the menu.
+
+### Pop-ups and errors (`config/popups.yaml`, `config/screens.yaml`)
+
+Known pop-ups are closed by rule; unknown screens get Back, then a game
+restart. A diamond purchase dialog is always dismissed, never confirmed. A
+forced update stops the bot and sends an alert. A task that fails 3 times in a
+row is turned off until restart, also with an alert.
+
+### Phone alerts (`config/settings.yaml`)
+
+Fill in a Discord webhook or a Telegram bot token and chat id to get a message
+when the bot stops or turns a task off.
+
+## Templates
+
+The bot recognises things from small images in `assets/templates`. Most of what
+it needs is already there, imported from
+[hayday-farm-bot](https://github.com/LahavPelts/hayday-farm-bot) and scaled to
+1280x720 (see `assets/templates/imports/hayday_farm_bot.yaml` for where each
+came from). `assets/templates/README.md` lists them all and what's still
+missing.
+
+If the imported templates are slightly the wrong size for your emulator:
+
+```
+python main.py scale-check            # with the farm on screen
+```
+
+prints the exact `import_templates.py` command to re-import them at the right
+size. To make your own:
+
+```
+python main.py screenshot -o screenshots/shot.png
+python tools/crop_template.py screenshots/shot.png tools/basket
+python main.py find tools/basket screenshots/shot.png --show
+```
+
+Three shop templates contain English text (`shop/sold`, `shop/new_sale`,
+`shop/put_on_sale`). If your game is in another language, capture those again.
 
 ## Planning production
 
@@ -108,39 +162,42 @@ first page or add paging to `bot/tasks/farming.py`.
 python main.py plan cheese=1 bread=2 --have wheat=1 milk=1
 ```
 
-Works backwards through recipes in `data/` to list every field, animal and
-building job needed. The data files hold early-game items only: check the values
+Works backwards through the recipes in `data/` to list every field, animal and
+building job needed. The data holds early-game items only: check the values
 against the Hay Day wiki and add more as your farm grows.
+
+## Known limits
+
+- Path drags need Android 11+ (`input motionevent`). With
+  `drag_method: swipe` a drag is one straight line, so field sweeps only cover
+  part of a block.
+- Long drags send one touch every 20 px, and each one is a separate `input`
+  command, so a big block can take 10 to 30 seconds to sweep.
+- In auto mode the fields and shop must stay on screen.
+- Truck orders, the boat, fishing, the mine, Town, Derby and events aren't
+  automated yet.
 
 ## Project layout
 
 ```
-main.py                 command line
-config/                 settings, screen rules, pop-up rules, farm layout
+main.py                 command line (python main.py --help)
+config/                 settings, farming, selling, farm layout, screens, pop-ups
 data/                   crops, animals, products and recipes
-assets/templates/       images the bot looks for (you make these)
-bot/device.py           ADB control, plus fake and dry-run devices
+assets/templates/       images the bot looks for, and their thresholds
+bot/device.py           ADB control, scaling to 1280x720, fake and dry-run devices
 bot/actions.py          taps, swipes and drags with jitter and pacing
-bot/vision/             template matching, screen classifier, colours, OCR
-bot/navigation.py       camera panning to a landmark
+bot/vision/             template matching, screen classifier, colour masks, OCR
+bot/tasks/              auto_farming, farming (calibrated fields and pens),
+                        production, selling
 bot/recovery.py         pop-ups, unknown screens, network errors, restarts
-bot/scheduler.py        timed task queue
-bot/state.py            the bot's memory of the farm, saved to runtime/
-bot/knowledge.py        game data loader
+bot/runner.py           the main loop and building the bot from config
+bot/status.py           status and control files shared with the dashboard
+bot/dashboard.py        the local web dashboard
+bot/alerts.py           Discord and Telegram alerts
 bot/planner.py          recipe planner
-bot/tasks/              tasks the bot runs (farming so far)
-bot/runner.py           the main loop
-tools/                  capture, template cropping, field calibration
-tests/                  tests, including a simulated farm
+tools/                  capture, crop_template, calibrate, import_templates
+tests/                  tests, with real screenshots in tests/screenshots
 ```
-
-## Safety
-
-- The bot never confirms a diamond purchase. Capture the diamond confirmation
-  window as `popups/diamond_confirm` so it is always closed.
-- If the game asks for an update, the bot stops and saves a screenshot.
-- If you open the account on another device, the game logs the bot out; stop the
-  bot first.
 
 ## Tests
 
@@ -148,5 +205,7 @@ tests/                  tests, including a simulated farm
 python -m pytest
 ```
 
-The tests run without an emulator. `tests/test_farming.py` simulates how fields
-react to taps and drags, so the farming logic is checked end to end.
+No emulator needed. `tests/test_real_screens.py` checks every template against
+real screenshots; `test_auto_farming.py`, `test_selling.py` and
+`test_animals_buildings.py` run the tasks against simulations of the game's
+menus.
