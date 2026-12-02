@@ -217,6 +217,76 @@ class FakeDevice:
         return [a.kind for a in self.actions]
 
 
+def aspect_difference(a: tuple[int, int], b: tuple[int, int]) -> float:
+    """Relative difference between the width/height ratios of two sizes."""
+    ra, rb = a[0] / a[1], b[0] / b[1]
+    return abs(ra - rb) / rb
+
+
+class ScaledDevice:
+    """Shows the bot a screen of `base_size`, whatever size the device really is.
+
+    Screenshots are resized to base_size and every point the bot sends is scaled
+    back, so templates and calibrations made at 1280x720 keep working when the
+    emulator runs at 1920x1080 or 1600x900. The real size is learned from each
+    screenshot, so a rotation or resolution change is picked up.
+    """
+
+    def __init__(self, inner: Device, base_size: tuple[int, int],
+                 real_size: tuple[int, int] | None = None):
+        self.inner = inner
+        self.base_size = (int(base_size[0]), int(base_size[1]))
+        self.real_size = tuple(real_size) if real_size else None
+
+    @property
+    def scale(self) -> tuple[float, float]:
+        if self.real_size is None:
+            return 1.0, 1.0
+        return self.real_size[0] / self.base_size[0], self.real_size[1] / self.base_size[1]
+
+    @property
+    def is_scaled(self) -> bool:
+        return self.real_size is not None and self.real_size != self.base_size
+
+    def to_device(self, p: Point) -> Point:
+        sx, sy = self.scale
+        return Point(int(round(p.x * sx)), int(round(p.y * sy)))
+
+    def capture(self) -> np.ndarray:
+        img = self.inner.capture()
+        h, w = img.shape[:2]
+        if self.real_size != (w, h):
+            if aspect_difference((w, h), self.base_size) > 0.02:
+                log.warning("screen is %dx%d, which is not the shape of %dx%d; templates may not match",
+                            w, h, *self.base_size)
+            self.real_size = (w, h)
+        if (w, h) == self.base_size:
+            return img
+        interp = cv2.INTER_AREA if w > self.base_size[0] else cv2.INTER_LINEAR
+        return cv2.resize(img, self.base_size, interpolation=interp)
+
+    def tap(self, p: Point) -> None:
+        self.inner.tap(self.to_device(p))
+
+    def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
+        self.inner.swipe(self.to_device(start), self.to_device(end), duration_ms)
+
+    def drag_path(self, points: Sequence[Point]) -> None:
+        self.inner.drag_path([self.to_device(p) for p in points])
+
+    def key(self, keycode: int) -> None:
+        self.inner.key(keycode)
+
+    def start_game(self) -> None:
+        self.inner.start_game()
+
+    def stop_game(self) -> None:
+        self.inner.stop_game()
+
+    def is_game_running(self) -> bool:
+        return self.inner.is_game_running()
+
+
 class DryRunDevice:
     """Sees through a real device, but only logs the actions it would take."""
 

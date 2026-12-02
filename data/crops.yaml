@@ -5,9 +5,16 @@
 #   time:       grow time (s, m, h, d units, e.g. "1h 30m")
 #   yield:      crops harvested from one field
 #   seed_cost:  crops used to plant one field
+#   ripe_hsv:   optional colour range of the ripe crop, [[H, S, V], [H, S, V]]
+#               in OpenCV units (H 0-180, S and V 0-255). Auto farming finds ripe
+#               crops by this colour, or else by the template crops/ripe/<crop>.
 
 crops:
-  wheat:     {time: 2m,  yield: 2, seed_cost: 1}
+  wheat:
+    time: 2m
+    yield: 2
+    seed_cost: 1
+    ripe_hsv: [[20, 150, 225], [33, 255, 255]]
   corn:      {time: 5m,  yield: 2, seed_cost: 1}
   carrot:    {time: 10m, yield: 2, seed_cost: 1}
   soybean:   {time: 20m, yield: 2, seed_cost: 1}

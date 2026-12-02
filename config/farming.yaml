@@ -1,0 +1,34 @@
+# How the bot farms crops.
+#
+#   auto        finds ripe crops and empty fields on screen by itself; nothing to
+#               calibrate. Park the camera so your fields and the roadside shop
+#               are on screen, and leave it there.
+#   calibrated  uses the field blocks in config/farm_layout.yaml (made with
+#               tools/calibrate.py), and pans the camera back to them.
+#   "off"       no crop farming (keep the quotes: YAML reads a bare off as false).
+mode: auto
+
+auto:
+  # What to plant in empty fields. Needs the seed template seeds/<crop>, and
+  # either ripe_hsv for it in data/crops.yaml or the template crops/ripe/<crop>.
+  crop: wheat
+
+  # Part of the 1280x720 screen to search [x, y, width, height], leaving out the
+  # buttons around the edges.
+  search_region: [100, 70, 1000, 540]
+
+  # Smallest patch that counts as fields, in pixels (one field is about 2000).
+  min_area: 1500
+
+  # Distance in pixels between the rows of a sweep: about half a field's height.
+  row_spacing: 18
+
+  # How far from the tapped field to look for the sickle or seed menu.
+  menu_radius: 320
+
+  # Seconds to wait before looking again when nothing is ripe or empty.
+  retry: 30
+
+  # A spot that was tapped but showed no menu (a yellow decoration, say) is
+  # skipped for this many seconds.
+  ignore_for: 600

@@ -14,6 +14,8 @@ class Crop:
     time: float
     yield_: int = 2
     seed_cost: int = 1
+    # Colour range of the ripe crop in OpenCV HSV, ((h, s, v), (h, s, v)), if known.
+    ripe_hsv: tuple[tuple[int, int, int], tuple[int, int, int]] | None = None
 
     @property
     def net_per_field(self) -> int:
@@ -41,6 +43,19 @@ class UnknownItem(KeyError):
     pass
 
 
+def _hsv_range(name: str, raw):
+    if raw is None:
+        return None
+    try:
+        lo, hi = raw
+        lo, hi = tuple(int(x) for x in lo), tuple(int(x) for x in hi)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{name}: ripe_hsv must be [[h, s, v], [h, s, v]]") from e
+    if len(lo) != 3 or len(hi) != 3 or any(a > b for a, b in zip(lo, hi)):
+        raise ValueError(f"{name}: ripe_hsv must be [[h, s, v], [h, s, v]] with low <= high")
+    return lo, hi
+
+
 class GameData:
     def __init__(self, crops: dict[str, Crop], animals: dict[str, Animal],
                  products: dict[str, Product]):
@@ -58,7 +73,8 @@ class GameData:
 
     @classmethod
     def from_dicts(cls, crops: dict, animals: dict, products: dict) -> "GameData":
-        c = {n: Crop(n, parse_duration(v["time"]), int(v.get("yield", 2)), int(v.get("seed_cost", 1)))
+        c = {n: Crop(n, parse_duration(v["time"]), int(v.get("yield", 2)), int(v.get("seed_cost", 1)),
+                     _hsv_range(n, v.get("ripe_hsv")))
              for n, v in (crops or {}).items()}
         a = {n: Animal(n, v["feed"], v["produces"], parse_duration(v["time"]))
              for n, v in (animals or {}).items()}

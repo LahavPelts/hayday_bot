@@ -1,10 +1,12 @@
-"""Harvesting and replanting a block of fields.
+"""Working a calibrated block: fields or an animal pen.
 
-How it reads the game: tapping a field opens a small menu that shows what state
-the field is in. A sickle means it is ripe, seed icons mean it is empty, and a
-timer means it is still growing. The task taps a field, looks for the sickle or
-the seed, and drags that tool across every field in the block. Dragging only
-affects fields in the right state, so passing over growing fields is harmless.
+How it reads the game: tapping a field or an animal opens a small menu that
+shows what it needs. A ripe field shows the sickle and an empty one the seeds;
+an animal with goods ready shows the collect tool and a hungry one its feed.
+The task taps the block's points one by one until a menu shows one of its
+tools, drags that tool across every point, then looks for the next tool (seed
+after sickle, feed after collecting). Dragging only affects things in the right
+state, so passing over the others is harmless.
 """
 
 from __future__ import annotations
@@ -12,77 +14,95 @@ from __future__ import annotations
 import logging
 
 from ..geometry import Point, Rect
+from ..layout import DragBlock
 from .base import BotContext, Task, TaskResult
 
 log = logging.getLogger(__name__)
 
-SICKLE = "tools/sickle"
+PAST = {"harvest": "harvested", "plant": "planted", "collect": "collected from", "feed": "fed"}
 
 
-class TendFields(Task):
+class TendBlock(Task):
+    """Base for blocks in config/farm_layout.yaml worked with drag tools."""
+
     default_interval = 120.0
+    section = ""        # "field_blocks" or "animal_pens"
+    prefix = ""         # key prefix
 
     def __init__(self, block_name: str, probe_limit: int = 3, menu_radius: int = 220,
-                 ripe_buffer_s: float = 5.0, retry_s: float = 60.0):
+                 ready_buffer_s: float = 5.0, retry_s: float = 60.0):
         self.block_name = block_name
         self.probe_limit = probe_limit
         self.menu_radius = menu_radius
-        self.ripe_buffer_s = ripe_buffer_s
+        self.ready_buffer_s = ready_buffer_s
         self.retry_s = retry_s
 
     @property
     def key(self) -> str:
-        return f"fields:{self.block_name}"
+        return f"{self.prefix}:{self.block_name}"
+
+    def lookup(self, ctx: BotContext) -> DragBlock | None:
+        return getattr(ctx.layout, self.section).get(self.block_name)
 
     def run(self, ctx: BotContext) -> TaskResult:
-        block = ctx.layout.field_blocks.get(self.block_name)
+        block = self.lookup(ctx)
         if block is None:
-            return TaskResult.failed(f"no field block {self.block_name!r} in config/farm_layout.yaml")
-        seed = f"seeds/{block.crop}"
+            return TaskResult.failed(f"no {self.section} entry {self.block_name!r} in config/farm_layout.yaml")
 
         anchor = ctx.navigator.center_anchor(block.anchor, block.anchor_home, block.pan_from)
         if anchor is None:
             return TaskResult.failed(f"cannot see landmark {block.anchor!r}", self.retry_s)
-        fields = block.field_points(anchor)
+        points = block.points_at(anchor)
         dismiss = block.dismiss_point(anchor)
 
-        harvested = planted = False
-        tool, match = self._probe(ctx, fields, dismiss, (SICKLE, seed))
-        if tool == SICKLE:
-            ctx.actor.drag([match.center, *fields])
-            harvested = True
-            ctx.state.count(f"harvest:{block.crop}")
-            tool, match = self._probe(ctx, fields, dismiss, (seed,))
-        if tool == seed:
-            ctx.actor.drag([match.center, *fields])
-            planted = True
-            ctx.state.count(f"plant:{block.crop}")
+        used: list[str] = []
+        remaining = list(block.tools)
+        while remaining:
+            tool, match = self._probe(ctx, points, dismiss, tuple(remaining))
+            if tool is None:
+                break
+            ctx.actor.drag([match.center, *points])
+            label = block.labels[block.tools.index(tool)]
+            ctx.state.count(f"{label}:{block.subject}")
+            used.append(label)
+            remaining = remaining[remaining.index(tool) + 1:]
 
-        grow = ctx.data.crops[block.crop].time if block.crop in ctx.data.crops else self.default_interval
-        if planted:
-            ctx.state.set_ready_in(self.key, grow)
-            what = "harvested and replanted" if harvested else "planted"
-            return TaskResult.done(f"{what} {block.crop}", grow + self.ripe_buffer_s)
-        if harvested:
-            # Harvested but the seed menu didn't show our crop: out of seeds, or the
-            # crop is on another page of the seed menu.
-            return TaskResult.done(f"harvested {block.crop} but could not replant", self.retry_s)
+        cycle = block.time if block.time is not None else self.default_interval
+        words = " and ".join(PAST.get(u, u) for u in used)
+        if used and used[-1] == block.labels[-1]:
+            ctx.state.set_ready_in(self.key, cycle)
+            return TaskResult.done(f"{words} {block.subject}", cycle + self.ready_buffer_s)
+        if used:
+            # e.g. harvested but no seed in the menu (out of seeds, or on another page)
+            return TaskResult.done(f"{words} {block.subject}, but no {block.labels[-1]} tool showed",
+                                   self.retry_s)
+        remaining_s = ctx.state.seconds_until_ready(self.key)
+        wait = remaining_s + self.ready_buffer_s if remaining_s else self.retry_s
+        return TaskResult.nothing(f"{block.subject} not ready", wait)
 
-        remaining = ctx.state.seconds_until_ready(self.key)
-        wait = remaining + self.ripe_buffer_s if remaining else self.retry_s
-        return TaskResult.nothing("fields still growing", wait)
-
-    def _probe(self, ctx: BotContext, fields: list[Point], dismiss: Point,
-               tools: tuple[str, ...]):
-        """Tap fields one by one until one shows one of `tools` in its menu."""
-        for field_point in fields[:self.probe_limit]:
-            ctx.actor.tap(field_point)
+    def _probe(self, ctx: BotContext, points: list[Point], dismiss: Point, tools: tuple[str, ...]):
+        """Tap points one by one until one shows one of `tools` in its menu."""
+        for p in points[:self.probe_limit]:
+            ctx.actor.tap(p)
             frame = ctx.device.capture()
-            region = Rect.around(field_point, self.menu_radius)
+            region = Rect.around(p, self.menu_radius)
             for tool in tools:
                 m = ctx.vision.find(frame, tool, region=region)
                 if m is not None:
                     return tool, m
-            # Growing field (timer) or some other menu: close it and try the next field.
+            # Not ready (timer) or some other menu: close it and try the next point.
             ctx.actor.tap(dismiss)
         return None, None
+
+
+class TendFields(TendBlock):
+    """Harvest and replant a calibrated block of fields."""
+    section = "field_blocks"
+    prefix = "fields"
+
+
+class TendAnimals(TendBlock):
+    """Collect goods from and feed a calibrated pen of animals."""
+    section = "animal_pens"
+    prefix = "animals"
+    default_interval = 300.0

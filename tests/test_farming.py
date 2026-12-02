@@ -83,12 +83,12 @@ def setup(library, vision):
     library.add("farm/anchor_main", texture(100))
     library.add("tools/sickle", texture(101))
     library.add("seeds/wheat", texture(102))
+    data = GameData.load(PROJECT_ROOT / "data")
     layout = FarmLayout.from_dict({"field_blocks": {"main": {
         "crop": "wheat", "anchor": "farm/anchor_main",
         "anchor_home": [ANCHOR_HOME.x, ANCHOR_HOME.y], "pan_from": [100, 650],
         "dismiss": [-200, 200], "fields": [[o.x, o.y] for o in OFFSETS],
-    }}})
-    data = GameData.load(PROJECT_ROOT / "data")
+    }}}, data)
 
     def make(sim):
         dev = FakeDevice(sim)

@@ -1,0 +1,27 @@
+# Selling in the roadside shop.
+#
+# The shop stall must be on screen, next to your fields, when the bot runs.
+# The task also runs straight away when the silo is full.
+
+enabled: true
+
+# How often to check the shop: collect coins and fill empty slots.
+interval: 10m
+
+# Template of the shop stall on the farm.
+shop_template: farm/roadside_shop
+
+# What to sell, in order of preference. Each needs a template shop/items/<name>
+# cut from the sale window (wheat, carrot and corn are included).
+items:
+  - name: wheat
+    max_sales: 3        # at most this many new sales of it per visit
+    quantity_taps: 0    # taps on + after picking it; 0 keeps the game's amount
+    price: max          # max earns most; min sells fastest; default leaves it alone
+
+# Tap the newspaper ad button when making a sale. Off by default: when the free
+# ad isn't ready, the button can offer to skip the wait for diamonds.
+advertise: false
+
+# Most new sales per visit.
+max_new_sales: 6

@@ -56,6 +56,8 @@ class Task(ABC):
     needs_screen: str | None = "farm"
     #: Seconds until the next run when the task doesn't say.
     default_interval: float = 60.0
+    #: Flags (see GameState.flags) that make the task run straight away when set.
+    wake_on: tuple[str, ...] = ()
 
     @property
     @abstractmethod
