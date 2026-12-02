@@ -1,0 +1,32 @@
+# Where things are on your farm. Create this with:
+#   python tools/calibrate_fields.py screenshots/farm.png --block main --crop wheat
+#
+# Positions are offsets in pixels from the centre of the anchor template, so the
+# bot can still find the fields if the camera has moved a little.
+#
+# anchor:          a template of something that never moves and is near the fields
+#                  (a corner of the barn, a fence post, a decoration)
+# anchor_home:     where the anchor's centre should be on screen; the bot pans the
+#                  camera to put it back there
+# pan_from:        a point on empty ground used to start camera pans
+# dismiss:         offset of a spot on empty ground; tapping it closes menus
+# fields:          offsets of each field, in the order the finger should pass over them
+
+field_blocks: {}
+
+# Example, replace with your own calibration:
+#
+# field_blocks:
+#   main:
+#     crop: wheat
+#     anchor: farm/anchor_main
+#     anchor_home: [640, 300]
+#     pan_from: [200, 600]
+#     dismiss: [-250, 150]
+#     fields:
+#       - [60, 40]
+#       - [110, 65]
+#       - [160, 90]
+#       - [110, 15]
+#       - [160, 40]
+#       - [210, 65]

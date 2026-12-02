@@ -1,0 +1,8 @@
+numpy>=1.26
+opencv-python>=4.9
+PyYAML>=6.0
+pytest>=8.0
+
+# Optional: OCR for reading coins, timers and barn counts.
+# Also install the Tesseract program itself: https://github.com/tesseract-ocr/tesseract
+pytesseract>=0.3.10

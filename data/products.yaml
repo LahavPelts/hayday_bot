@@ -1,0 +1,61 @@
+# Starter data for early-game animals and products.
+# Check every value against the Hay Day wiki before relying on it, and add the
+# rest as your farm unlocks them.
+#
+# animals:
+#   feed:      what one feeding costs (1 unit)
+#   produces:  the good collected after one feeding (1 unit)
+#   time:      time from feeding to collecting
+#
+# products:
+#   building:     where it is made
+#   time:         production time
+#   makes:        units produced per batch (default 1)
+#   ingredients:  units used per batch
+
+animals:
+  chicken: {feed: chicken_feed, produces: egg,  time: 20m}
+  cow:     {feed: cow_feed,     produces: milk, time: 1h}
+
+products:
+  chicken_feed:
+    building: feed_mill
+    time: 5m
+    makes: 3
+    ingredients: {wheat: 2, corn: 1}
+
+  cow_feed:
+    building: feed_mill
+    time: 10m
+    makes: 3
+    ingredients: {soybean: 2, corn: 1}
+
+  bread:
+    building: bakery
+    time: 5m
+    ingredients: {wheat: 3}
+
+  popcorn:
+    building: popcorn_pot
+    time: 30m
+    ingredients: {corn: 2}
+
+  cream:
+    building: dairy
+    time: 20m
+    ingredients: {milk: 1}
+
+  butter:
+    building: dairy
+    time: 30m
+    ingredients: {milk: 2}
+
+  cheese:
+    building: dairy
+    time: 1h
+    ingredients: {milk: 3}
+
+  brown_sugar:
+    building: sugar_mill
+    time: 20m
+    ingredients: {sugarcane: 1}

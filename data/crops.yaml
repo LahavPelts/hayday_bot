@@ -1,0 +1,14 @@
+# Starter data for early-game crops.
+# Check every value against the Hay Day wiki before relying on it, and add the
+# rest of the crops as your farm unlocks them.
+#
+#   time:       grow time (s, m, h, d units, e.g. "1h 30m")
+#   yield:      crops harvested from one field
+#   seed_cost:  crops used to plant one field
+
+crops:
+  wheat:     {time: 2m,  yield: 2, seed_cost: 1}
+  corn:      {time: 5m,  yield: 2, seed_cost: 1}
+  carrot:    {time: 10m, yield: 2, seed_cost: 1}
+  soybean:   {time: 20m, yield: 2, seed_cost: 1}
+  sugarcane: {time: 30m, yield: 2, seed_cost: 1}

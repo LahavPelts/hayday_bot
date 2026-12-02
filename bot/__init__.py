@@ -1,0 +1,1 @@
+"""Hay Day autoplay bot."""

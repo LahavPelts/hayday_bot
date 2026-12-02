@@ -1,0 +1,41 @@
+# How the bot recognises which screen is showing.
+#
+# Screens are checked from top to bottom; the first one that matches wins, so put
+# pop-ups and other interrupting screens first.
+#
+# Each screen has:
+#   all:        every listed template must be found
+#   any:        at least one listed template must be found
+#   interrupt:  true if the recovery manager should deal with it before tasks run
+#
+# A template entry is either a name (a path under assets/templates without .png)
+# or a mapping with an optional search region [x, y, w, h] and threshold:
+#   - {template: hud/shop_button, region: [1150, 600, 130, 120], threshold: 0.9}
+#
+# Templates you have not captured yet are skipped with a warning, so you can fill
+# this in as you go. Capture them with tools/crop_template.py.
+
+screens:
+  - name: loading
+    any: [screens/loading_logo]
+    interrupt: true
+
+  - name: connection_lost
+    any: [popups/connection_lost]
+    interrupt: true
+
+  - name: popup
+    any: [buttons/close_red, buttons/close_x]
+    interrupt: true
+
+  - name: farm
+    all: [hud/shop_button]
+    interrupt: false
+
+  - name: order_board
+    all: [screens/order_board_title]
+    interrupt: false
+
+  - name: roadside_shop
+    all: [screens/roadside_shop_title]
+    interrupt: false

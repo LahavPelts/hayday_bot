@@ -1,0 +1,49 @@
+# Main settings. Paths are relative to the project folder.
+
+device:
+  adb_path: adb
+  # Find yours with: python main.py devices
+  # LDPlayer is usually emulator-5554, MuMu 12 is usually 127.0.0.1:7555,
+  # BlueStacks is usually 127.0.0.1:5555.
+  serial: "127.0.0.1:5555"
+  package: com.supercell.hayday
+  # Every template and coordinate depends on this. Set the emulator to it and never change it.
+  resolution: [1280, 720]
+  # How multi-point drags (seeds, sickle) are sent:
+  #   motionevent  - finger stays down along the whole path (needs a newer Android; check with `python main.py doctor`)
+  #   swipe        - one straight swipe from first to last point (only works for a single row of fields)
+  drag_method: motionevent
+  # Distance in pixels between interpolated points along a drag path.
+  drag_step_px: 40
+
+vision:
+  template_dir: assets/templates
+  # 0..1. Higher means stricter template matching.
+  threshold: 0.85
+
+actions:
+  # Taps land at a random spot within this many pixels of the target, inside the button.
+  tap_jitter_px: 4
+  # Pause after each action, in seconds (random between the two values).
+  delay_after_action: [0.4, 0.9]
+
+bot:
+  # Longest time the main loop sleeps when no task is due.
+  idle_sleep_max: 30
+  # A task that fails this many times in a row is disabled until restart.
+  max_task_failures: 3
+  log_dir: logs
+  state_file: runtime/state.json
+
+recovery:
+  # Unknown screens: press back / close this many times before restarting the game.
+  max_unknown_attempts: 3
+  # Network errors: wait backoff_base * 2^n seconds, up to backoff_max.
+  backoff_base: 5
+  backoff_max: 120
+  # Seconds to wait after restarting the game for it to load.
+  restart_wait: 25
+
+safety:
+  # The bot never confirms a purchase with diamonds unless this is true.
+  allow_diamond_spending: false

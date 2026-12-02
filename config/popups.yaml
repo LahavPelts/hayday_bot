@@ -1,0 +1,53 @@
+# Rules the recovery manager follows when an interrupting screen shows up.
+# Rules are tried from top to bottom; the first rule whose `detect` template is
+# found is used.
+#
+# Actions:
+#   tap: <template>     tap the centre of that template if it is on screen
+#   tap_detected: true  tap the centre of the detected template itself
+#   back: true          press the Android back key
+#   wait: <seconds>     wait after acting
+#   backoff: true       wait with growing delays (for network errors)
+#   restart: true       restart the game
+#   stop: true          stop the bot and alert (for example a forced update)
+#
+# `forbidden` rules run before everything else. Use them for any dialog that would
+# spend diamonds or real money. The bot dismisses them and never confirms.
+
+forbidden:
+  - name: spend_diamonds
+    detect: popups/diamond_confirm
+    action: {tap: buttons/close_red}
+
+popups:
+  - name: update_required
+    detect: popups/update_required
+    action: {stop: true}
+
+  - name: connection_lost
+    detect: popups/connection_lost
+    action: {tap: buttons/try_again, backoff: true}
+
+  - name: level_up
+    detect: popups/level_up
+    action: {tap: buttons/continue, wait: 2}
+
+  - name: silo_full
+    detect: popups/silo_full
+    action: {tap: buttons/close_red}
+
+  - name: barn_full
+    detect: popups/barn_full
+    action: {tap: buttons/close_red}
+
+  - name: loading
+    detect: screens/loading_logo
+    action: {wait: 5}
+
+  - name: generic_close_red
+    detect: buttons/close_red
+    action: {tap_detected: true}
+
+  - name: generic_close_x
+    detect: buttons/close_x
+    action: {tap_detected: true}
