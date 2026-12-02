@@ -16,7 +16,7 @@ class DeviceSettings:
     package: str = "com.supercell.hayday"
     resolution: tuple[int, int] = (1280, 720)
     drag_method: str = "motionevent"
-    drag_step_px: int = 40
+    drag_step_px: int = 20
 
 
 @dataclass
@@ -53,6 +53,20 @@ class SafetySettings:
 
 
 @dataclass
+class AlertSettings:
+    discord_webhook: str = ""
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    min_interval: float = 300.0
+
+
+@dataclass
+class DashboardSettings:
+    host: str = "127.0.0.1"
+    port: int = 8765
+
+
+@dataclass
 class Settings:
     device: DeviceSettings = field(default_factory=DeviceSettings)
     vision: VisionSettings = field(default_factory=VisionSettings)
@@ -60,8 +74,14 @@ class Settings:
     bot: BotSettings = field(default_factory=BotSettings)
     recovery: RecoverySettings = field(default_factory=RecoverySettings)
     safety: SafetySettings = field(default_factory=SafetySettings)
+    alerts: AlertSettings = field(default_factory=AlertSettings)
+    dashboard: DashboardSettings = field(default_factory=DashboardSettings)
     config_dir: Path = PROJECT_ROOT / "config"
     data_dir: Path = PROJECT_ROOT / "data"
+
+    @property
+    def runtime_dir(self) -> Path:
+        return self.bot.state_file.parent
 
     @classmethod
     def load(cls, path: str | Path | None = None, root: Path = PROJECT_ROOT) -> "Settings":
@@ -78,6 +98,8 @@ class Settings:
         b = raw.get("bot", {})
         r = raw.get("recovery", {})
         s = raw.get("safety", {})
+        al = raw.get("alerts") or {}
+        db = raw.get("dashboard") or {}
         dev = DeviceSettings()
         vis = VisionSettings()
         act = ActionSettings()
@@ -114,6 +136,16 @@ class Settings:
             ),
             safety=SafetySettings(
                 allow_diamond_spending=bool(s.get("allow_diamond_spending", False)),
+            ),
+            alerts=AlertSettings(
+                discord_webhook=str(al.get("discord_webhook") or ""),
+                telegram_bot_token=str(al.get("telegram_bot_token") or ""),
+                telegram_chat_id=str(al.get("telegram_chat_id") or ""),
+                min_interval=float(al.get("min_interval", 300)),
+            ),
+            dashboard=DashboardSettings(
+                host=str(db.get("host", "127.0.0.1")),
+                port=int(db.get("port", 8765)),
             ),
             config_dir=config_dir or root / "config",
             data_dir=root / "data",

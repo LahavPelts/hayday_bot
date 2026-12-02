@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2  # noqa: E402
 
 from bot.config import Settings  # noqa: E402
-from bot.device import AdbDevice  # noqa: E402
+from bot.runner import connect_device  # noqa: E402
 from bot.util import PROJECT_ROOT  # noqa: E402
 
 
@@ -26,9 +26,8 @@ def main():
     p.add_argument("--out", default=str(PROJECT_ROOT / "screenshots" / "raw"))
     args = p.parse_args()
 
-    s = Settings.load()
-    dev = AdbDevice(s.device.adb_path, s.device.serial, s.device.package)
-    dev.connect()
+    # Saved at the bot's resolution, so templates cut from them match.
+    dev = connect_device(Settings.load())
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 

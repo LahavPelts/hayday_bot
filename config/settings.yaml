@@ -3,22 +3,27 @@
 device:
   adb_path: adb
   # Find yours with: python main.py devices
-  # LDPlayer is usually emulator-5554, MuMu 12 is usually 127.0.0.1:7555,
-  # BlueStacks is usually 127.0.0.1:5555.
+  # BlueStacks is usually 127.0.0.1:5555 (turn on ADB in Settings > Advanced),
+  # LDPlayer emulator-5554, MuMu 12 127.0.0.1:7555.
   serial: "127.0.0.1:5555"
   package: com.supercell.hayday
-  # Every template and coordinate depends on this. Set the emulator to it and never change it.
+  # The bot works at this size. Any 16:9 emulator resolution works (1280x720,
+  # 1600x900, 1920x1080): screenshots are scaled to this and taps scaled back.
   resolution: [1280, 720]
-  # How multi-point drags (seeds, sickle) are sent:
-  #   motionevent  - finger stays down along the whole path (needs a newer Android; check with `python main.py doctor`)
-  #   swipe        - one straight swipe from first to last point (only works for a single row of fields)
+  # How multi-point drags (seeds, sickle, feed) are sent:
+  #   motionevent  - finger stays down along the whole path. Needs Android 11 or
+  #                  newer; check with `python main.py doctor`.
+  #   swipe        - one straight swipe from the first to the last point. Works on
+  #                  any Android, but a sweep only covers one straight line.
   drag_method: motionevent
-  # Distance in pixels between interpolated points along a drag path.
-  drag_step_px: 40
+  # Distance in pixels between touch points along a drag. Smaller is more reliable
+  # (every field the finger crosses gets a touch) but slower.
+  drag_step_px: 20
 
 vision:
   template_dir: assets/templates
-  # 0..1. Higher means stricter template matching.
+  # 0..1. Higher means stricter template matching. Templates can have their own
+  # value in assets/templates/thresholds.yaml.
   threshold: 0.85
 
 actions:
@@ -30,9 +35,10 @@ actions:
 bot:
   # Longest time the main loop sleeps when no task is due.
   idle_sleep_max: 30
-  # A task that fails this many times in a row is disabled until restart.
+  # A task that fails this many times in a row is turned off until restart.
   max_task_failures: 3
   log_dir: logs
+  # The bot's memory and the dashboard's files live in this file's folder.
   state_file: runtime/state.json
 
 recovery:
@@ -47,3 +53,19 @@ recovery:
 safety:
   # The bot never confirms a purchase with diamonds unless this is true.
   allow_diamond_spending: false
+
+dashboard:
+  # `python main.py dashboard` or `python main.py run --dashboard`, then open
+  # http://127.0.0.1:8765. Keep the host at 127.0.0.1 so only this PC can reach it.
+  host: 127.0.0.1
+  port: 8765
+
+alerts:
+  # A message when the bot stops or turns a task off. Leave empty for none.
+  # Discord: Server settings > Integrations > Webhooks > New webhook > Copy URL.
+  discord_webhook: ""
+  # Telegram: make a bot with @BotFather, then get your chat id from @userinfobot.
+  telegram_bot_token: ""
+  telegram_chat_id: ""
+  # Same alert at most once per this many seconds.
+  min_interval: 300
