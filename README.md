@@ -9,6 +9,26 @@ close pop-ups when they get in the way.
 > Automating Hay Day is against Supercell's Terms of Service and accounts that
 > use bots can be banned. Use a separate test account you are willing to lose.
 
+![tests](https://github.com/LahavPelts/hayday_bot/actions/workflows/tests.yml/badge.svg)
+
+<!-- Demo: record the bot harvesting with the dashboard open, save it as assets/demo.gif, then uncomment the next line. -->
+<!-- ![The bot harvesting and replanting, with the live dashboard](assets/demo.gif) -->
+
+## How it works
+
+```
+ screenshot (ADB) ──> vision ──> game state ──> scheduler ──> task ──> taps & drags (ADB)
+                        │                                       │
+   template matching, HSV color masks, OCR          recovery: closes pop-ups and gets
+   (all scaled to 1280x720)                         back to the farm when lost
+```
+
+1. **See:** grab a screenshot from the emulator and scale it to 1280x720, so any 16:9 resolution works.
+2. **Understand:** find fields, crops, buildings and buttons with OpenCV template matching and color masks; read coins and timers with OCR.
+3. **Decide:** the scheduler keeps every task on a timer (crops ripen, shop slots free up) and picks the next one that's due. The planner works out what to produce from recipes.
+4. **Act:** drag the sickle and seeds along a path that covers each field, or tap through menus, like a person would.
+5. **Recover:** if a pop-up or an unexpected screen appears, close it or navigate back, and save the screenshot so the failure can be debugged.
+
 ## Status
 
 | Phase | State |
