@@ -25,6 +25,9 @@ vision:
   # 0..1. Higher means stricter template matching. Templates can have their own
   # value in assets/templates/thresholds.yaml.
   threshold: 0.85
+  # How big the game draws its buttons compared with the templates. If the bot sees
+  # "unknown" on the farm, run `python main.py scale-check`: it prints the value to use.
+  template_scale: 1.0
 
 actions:
   # Taps land at a random spot within this many pixels of the target, inside the button.

@@ -17,11 +17,9 @@ from bot.knowledge import GameData
 from bot.logging_setup import setup_logging
 from bot.planner import plan_production
 from bot.runner import REQUIRED_TEMPLATES, build_bot, connect_device, missing_templates
-from bot.util import PROJECT_ROOT, load_yaml
+from bot.util import PROJECT_ROOT
 from bot.vision.classifier import ScreenClassifier
 from bot.vision.templates import TemplateLibrary, Vision, best_scale
-
-IMPORT_MAP = PROJECT_ROOT / "assets" / "templates" / "imports" / "hayday_farm_bot.yaml"
 
 
 def _adb(settings: Settings, connect: bool = True) -> AdbDevice:
@@ -46,8 +44,12 @@ def _frame(settings: Settings, image: str | None):
     return _device(settings).capture()
 
 
+def _library(settings: Settings) -> TemplateLibrary:
+    return TemplateLibrary(settings.vision.template_dir, settings.vision.template_scale)
+
+
 def _vision(settings: Settings) -> Vision:
-    return Vision(TemplateLibrary(settings.vision.template_dir), settings.vision.threshold)
+    return Vision(_library(settings), settings.vision.threshold)
 
 
 def cmd_devices(settings, args):
@@ -99,7 +101,7 @@ def cmd_doctor(settings, args):
         fail("this Android has no 'input motionevent' (it needs Android 11 or newer). Use an "
              "Android 11+ instance (BlueStacks: Multi-instance Manager > Android 11), or set "
              "device.drag_method: swipe (field sweeps then only work along one straight line)")
-    lib = TemplateLibrary(settings.vision.template_dir)
+    lib = _library(settings)
     missing = missing_templates(lib, REQUIRED_TEMPLATES)
     if missing:
         fail(f"required templates missing: {', '.join(missing)}")
@@ -111,13 +113,12 @@ def cmd_doctor(settings, args):
             if (shot.shape[1], shot.shape[0]) != tuple(settings.device.resolution) else shot
         screen = ScreenClassifier.from_yaml(vision, settings.config_dir / "screens.yaml").identify(frame)
         print(f"[info] the bot sees: {screen.name}")
-        if screen.name != "farm":
+        s, score = best_scale(frame, lib.get("hud/shop_button"), np.arange(0.5, 1.61, 0.05))
+        if score >= 0.7 and abs(s - 1.0) > 0.07:
+            print(f"[warn] the game draws its buttons {s:.2f}x the size of the templates; run "
+                  "`python main.py scale-check` for the setting that fixes it")
+        elif screen.name != "farm":
             print("       go to the farm view and run doctor again to check the templates match")
-        else:
-            s, score = best_scale(frame, lib.get("hud/shop_button"), np.arange(0.7, 1.31, 0.05))
-            if abs(s - 1.0) > 0.07:
-                print(f"[warn] templates look {s:.2f}x the size they should be; run "
-                      "`python main.py scale-check` for the import scale to use")
     print("\nall good" if ok else "\nfix the items marked [fail]")
 
 
@@ -209,15 +210,12 @@ def cmd_scale_check(settings, args):
         print("no template matched well; make sure the screenshot shows them")
         return
     s = float(np.median(found))
-    if abs(s - 1.0) <= 0.03:
+    if abs(s - 1.0) <= 0.05:  # closer than this makes no real difference to the scores
         print("templates are the right size")
         return
-    spec = load_yaml(IMPORT_MAP)
-    base = tuple(settings.device.resolution)
-    current = base[0] / spec["source_game_size"][0]
-    print(f"\nTemplates match best at {s:.2f}x. Re-import them at that size with:\n"
-          f"  python tools/import_templates.py {IMPORT_MAP.relative_to(PROJECT_ROOT)} "
-          f"--from ../hayday-farm-bot --scale {current * s:.4f}")
+    print(f"\nTemplates match best at {s:.2f}x their current size. Open config/settings.yaml and set:\n"
+          f"\n  vision:\n    template_scale: {settings.vision.template_scale * s:.2f}\n"
+          "\nThen run `python main.py classify`: on the farm it should say `screen: farm`.")
 
 
 def _parse_amounts(items):
@@ -248,7 +246,7 @@ def cmd_dashboard(settings, args):
 
 
 def cmd_run(settings, args):
-    lib = TemplateLibrary(settings.vision.template_dir)
+    lib = _library(settings)
     missing = missing_templates(lib, REQUIRED_TEMPLATES)
     if missing and not args.force:
         sys.exit("Capture these templates first (see assets/templates/README.md): "

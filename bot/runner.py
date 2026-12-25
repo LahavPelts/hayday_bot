@@ -282,7 +282,7 @@ def build_bot(settings: Settings, dry_run: bool = False, device: Device | None =
     if dry_run:
         device = DryRunDevice(device)
 
-    library = TemplateLibrary(settings.vision.template_dir)
+    library = TemplateLibrary(settings.vision.template_dir, settings.vision.template_scale)
     vision = Vision(library, settings.vision.threshold)
     actor = Actor(device, settings.actions, settings.device.drag_step_px)
     navigator = Navigator(device, actor, vision)
