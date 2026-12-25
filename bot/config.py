@@ -23,6 +23,7 @@ class DeviceSettings:
 class VisionSettings:
     template_dir: Path = PROJECT_ROOT / "assets/templates"
     threshold: float = 0.85
+    template_scale: float = 1.0
 
 
 @dataclass
@@ -117,6 +118,7 @@ class Settings:
             vision=VisionSettings(
                 template_dir=resolve(v.get("template_dir", vis.template_dir), root),
                 threshold=float(v.get("threshold", vis.threshold)),
+                template_scale=float(v.get("template_scale", vis.template_scale)),
             ),
             actions=ActionSettings(
                 tap_jitter_px=int(a.get("tap_jitter_px", act.tap_jitter_px)),

@@ -41,7 +41,7 @@ close pop-ups when they get in the way.
 | 6. Extras | Dashboard, pause/stop and phone alerts done. Fishing, mine, Town, Derby and events not started |
 
 Everything is tested against real Hay Day screenshots and against simulations
-of the game's menus (152 tests). It has not been run against a live game yet,
+of the game's menus (158 tests). It has not been run against a live game yet,
 so expect to tune a few thresholds on the first runs.
 
 ## Setup
@@ -158,14 +158,15 @@ it needs is already there, imported from
 came from). `assets/templates/README.md` lists them all and what's still
 missing.
 
-If the imported templates are slightly the wrong size for your emulator:
+The game doesn't draw its buttons at the same size on every emulator. If the bot
+sees `unknown` on the farm, run this with the farm on screen:
 
 ```
-python main.py scale-check            # with the farm on screen
+python main.py scale-check
 ```
 
-prints the exact `import_templates.py` command to re-import them at the right
-size. To make your own:
+It prints the `template_scale` to put in `config/settings.yaml`. To make your own
+templates:
 
 ```
 python main.py screenshot -o screenshots/shot.png

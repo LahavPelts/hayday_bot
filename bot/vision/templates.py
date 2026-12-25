@@ -37,10 +37,16 @@ class TemplateLibrary:
 
     An optional thresholds.yaml in the folder gives templates their own match
     threshold, e.g. `shop/price_max: 0.65`.
+
+    `scale` resizes every template as it's loaded, for screens where the game
+    draws its buttons bigger or smaller than where the templates came from.
     """
 
-    def __init__(self, root: str | Path | None = None):
+    def __init__(self, root: str | Path | None = None, scale: float = 1.0):
+        if not 0.2 <= scale <= 5:
+            raise ValueError(f"template scale {scale} is out of range (0.2 to 5)")
         self.root = Path(root) if root else None
+        self.scale = scale
         self._cache: dict[str, np.ndarray] = {}
         self._warned: set[str] = set()
         self.thresholds: dict[str, float] = {}
@@ -71,6 +77,7 @@ class TemplateLibrary:
             raise TemplateNotFound(f"template {name!r} could not be read from {p}")
         if img.ndim == 2:
             img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+        img = resized(img, self.scale)
         self._cache[name] = img
         return img
 
@@ -85,6 +92,14 @@ class TemplateLibrary:
             for p in self.root.rglob("*.png"):
                 names.add(p.relative_to(self.root).with_suffix("").as_posix())
         return sorted(names)
+
+
+def resized(template: np.ndarray, scale: float) -> np.ndarray:
+    if scale == 1:
+        return template
+    h, w = template.shape[:2]
+    size = (max(1, int(round(w * scale))), max(1, int(round(h * scale))))
+    return cv2.resize(template, size, interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
 
 
 def _prepare(template: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
@@ -161,12 +176,9 @@ def best_scale(frame: np.ndarray, template: np.ndarray, scales) -> tuple[float, 
     """
     best = (1.0, 0.0)
     for s in scales:
-        h, w = template.shape[:2]
-        size = (max(1, int(round(w * s))), max(1, int(round(h * s))))
-        if size[0] > frame.shape[1] or size[1] > frame.shape[0]:
+        tpl = resized(template, s)
+        if tpl.shape[1] > frame.shape[1] or tpl.shape[0] > frame.shape[0]:
             continue
-        interp = cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC
-        tpl = cv2.resize(template, size, interpolation=interp)
         score = float(_score_map(frame, tpl).max())
         if score > best[1]:
             best = (float(s), score)
