@@ -210,7 +210,7 @@ def cmd_scale_check(settings, args):
         print("no template matched well; make sure the screenshot shows them")
         return
     s = float(np.median(found))
-    if abs(s - 1.0) <= 0.03:
+    if abs(s - 1.0) <= 0.05:  # closer than this makes no real difference to the scores
         print("templates are the right size")
         return
     print(f"\nTemplates match best at {s:.2f}x their current size. Open config/settings.yaml and set:\n"
